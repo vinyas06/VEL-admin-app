@@ -2,6 +2,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:socket_io_client/socket_io_client.dart' as io;
+import 'package:http/http.dart' as http;
+import 'dart:convert';
 
 class MapScreen extends StatefulWidget {
   const MapScreen({super.key});
@@ -22,11 +25,81 @@ class _MapScreenState extends State<MapScreen> {
   Position? _adminLocation;
   double? _distanceKm;
 
+  static const String _backendUrl = "https://vel-backend-5l0o.onrender.com";
+  io.Socket? _socket;
+  final Map<String, LatLng> _driverLocations = {};
+
   @override
   void initState() {
     super.initState();
     _fetchAvailableDrivers();
     _initAdminLocation();
+    _initSocket();
+  }
+
+  @override
+  void dispose() {
+    _socket?.disconnect();
+    _socket?.dispose();
+    super.dispose();
+  }
+
+  void _initSocket() async {
+    // 1. Initial REST API load of current driver positions
+    try {
+      final res = await http.get(Uri.parse("$_backendUrl/api/driver/locations"));
+      if (res.statusCode == 200) {
+        final List<dynamic> data = json.decode(res.body);
+        if (mounted) {
+          setState(() {
+            for (final item in data) {
+              final driverName = (item['driverName'] ?? item['id'] ?? '').toString();
+              final lat = _toDouble(item['latitude']);
+              final lng = _toDouble(item['longitude']);
+              if (driverName.isNotEmpty && lat != null && lng != null) {
+                _driverLocations[driverName] = LatLng(lat, lng);
+              }
+            }
+          });
+        }
+      }
+    } catch (e) {
+      debugPrint("Error fetching initial driver locations: $e");
+    }
+
+    // 2. Setup Socket.io client connection
+    try {
+      _socket = io.io(
+        _backendUrl,
+        io.OptionBuilder()
+            .setTransports(['websocket']) // use websocket transport
+            .disableAutoConnect()
+            .build(),
+      );
+
+      _socket?.onConnect((_) {
+        debugPrint('Connected to WebSocket server');
+      });
+
+      _socket?.on('location_update', (data) {
+        if (data is Map) {
+          final driverName = (data['driverName'] ?? '').toString();
+          final lat = _toDouble(data['latitude']);
+          final lng = _toDouble(data['longitude']);
+          if (driverName.isNotEmpty && lat != null && lng != null) {
+            if (mounted) {
+              setState(() {
+                _driverLocations[driverName] = LatLng(lat, lng);
+              });
+            }
+          }
+        }
+      });
+
+      _socket?.connect();
+    } catch (e) {
+      debugPrint("Socket init error: $e");
+    }
   }
 
   Future<void> _initAdminLocation() async {
@@ -95,36 +168,18 @@ class _MapScreenState extends State<MapScreen> {
     setState(() => _isLoadingHistory = true);
 
     try {
-      final startOfDay = DateTime(
-        _selectedDate.year,
-        _selectedDate.month,
-        _selectedDate.day,
-      );
-      final endOfDay = DateTime(
-        _selectedDate.year,
-        _selectedDate.month,
-        _selectedDate.day,
-        23,
-        59,
-        59,
-      );
+      final url = "$_backendUrl/api/driver/location-history/${Uri.encodeComponent(_selectedDriver!)}";
+      final res = await http.get(Uri.parse(url));
 
-      final querySnap = await FirebaseFirestore.instance
-          .collection('driver_location_history')
-          .where('driverName', isEqualTo: _selectedDriver)
-          .where(
-            'timestamp',
-            isGreaterThanOrEqualTo: Timestamp.fromDate(startOfDay),
-          )
-          .where('timestamp', isLessThanOrEqualTo: Timestamp.fromDate(endOfDay))
-          .orderBy('timestamp', descending: false)
-          .get();
+      if (res.statusCode != 200) {
+        throw Exception("Failed to load history from backend: ${res.statusCode}");
+      }
 
+      final List<dynamic> data = json.decode(res.body);
       final points = <LatLng>[];
-      for (final doc in querySnap.docs) {
-        final data = doc.data();
-        final lat = _toDouble(data['latitude']);
-        final lng = _toDouble(data['longitude']);
+      for (final item in data) {
+        final lat = _toDouble(item['lat']);
+        final lng = _toDouble(item['lng']);
         if (lat != null && lng != null) points.add(LatLng(lat, lng));
       }
 
@@ -147,7 +202,7 @@ class _MapScreenState extends State<MapScreen> {
       } else if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('No route history found for this date.'),
+            content: Text('No route history found in the last 24 hours.'),
           ),
         );
       }
@@ -221,11 +276,8 @@ class _MapScreenState extends State<MapScreen> {
     return Scaffold(
       body: Stack(
         children: [
-          StreamBuilder<QuerySnapshot>(
-            stream: FirebaseFirestore.instance
-                .collection('driver_locations')
-                .snapshots(),
-            builder: (context, snapshot) {
+          Builder(
+            builder: (context) {
               final markers = <Marker>{};
               final polylines = <Polyline>{..._historyPolylines};
               LatLng? selectedDriverPoint;
@@ -246,31 +298,22 @@ class _MapScreenState extends State<MapScreen> {
                 );
               }
 
-              if (snapshot.hasData) {
-                for (final doc in snapshot.data!.docs) {
-                  final data = doc.data() as Map<String, dynamic>;
-                  final driverName = (data['driverName'] ?? doc.id).toString();
-                  final lat = _toDouble(data['latitude']);
-                  final lng = _toDouble(data['longitude']);
-                  if (lat == null || lng == null) continue;
-
-                  final point = LatLng(lat, lng);
-                  markers.add(
-                    Marker(
-                      markerId: MarkerId(driverName),
-                      position: point,
-                      infoWindow: InfoWindow(title: driverName),
-                      icon: BitmapDescriptor.defaultMarkerWithHue(
-                        BitmapDescriptor.hueGreen,
-                      ),
+              _driverLocations.forEach((driverName, point) {
+                markers.add(
+                  Marker(
+                    markerId: MarkerId(driverName),
+                    position: point,
+                    infoWindow: InfoWindow(title: driverName),
+                    icon: BitmapDescriptor.defaultMarkerWithHue(
+                      BitmapDescriptor.hueGreen,
                     ),
-                  );
+                  ),
+                );
 
-                  if (driverName == _selectedDriver) {
-                    selectedDriverPoint = point;
-                  }
+                if (driverName == _selectedDriver) {
+                  selectedDriverPoint = point;
                 }
-              }
+              });
 
               if (_adminLocation != null && selectedDriverPoint != null) {
                 final adminPoint = LatLng(
@@ -280,8 +323,8 @@ class _MapScreenState extends State<MapScreen> {
                 final distanceMeters = Geolocator.distanceBetween(
                   adminPoint.latitude,
                   adminPoint.longitude,
-                  selectedDriverPoint.latitude,
-                  selectedDriverPoint.longitude,
+                  selectedDriverPoint!.latitude,
+                  selectedDriverPoint!.longitude,
                 );
                 final distanceKm = distanceMeters / 1000;
                 _updateDistanceIfChanged(distanceKm);
@@ -289,7 +332,7 @@ class _MapScreenState extends State<MapScreen> {
                 polylines.add(
                   Polyline(
                     polylineId: const PolylineId('admin_driver_distance'),
-                    points: [adminPoint, selectedDriverPoint],
+                    points: [adminPoint, selectedDriverPoint!],
                     color: Colors.redAccent.withValues(alpha: 0.45),
                     width: 4,
                     patterns: [PatternItem.dash(24), PatternItem.gap(14)],
