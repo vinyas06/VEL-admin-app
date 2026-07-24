@@ -1,4 +1,4 @@
-package com.example.vel_admin_app
+package com.veerashaiva.vel.admin
 
 import io.flutter.embedding.android.FlutterActivity
 

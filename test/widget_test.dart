@@ -7,7 +7,7 @@ void main() {
     await tester.pumpWidget(
       ChangeNotifierProvider(
         create: (_) => ThemeProvider(true),
-        child: const VelAdminApp(),
+        child: const VelAdminApp(hasSession: false),
       ),
     );
 

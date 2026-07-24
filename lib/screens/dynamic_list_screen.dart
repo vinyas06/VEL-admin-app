@@ -107,13 +107,22 @@ class DynamicListScreen extends StatefulWidget {
 class _SettingsDeleteDialog extends StatelessWidget {
   final String title;
   final VoidCallback onDelete;
-  const _SettingsDeleteDialog({required this.title, required this.onDelete});
+  final bool softDelete;
+  const _SettingsDeleteDialog({
+    required this.title,
+    required this.onDelete,
+    this.softDelete = false,
+  });
 
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Delete Entry?'),
-      content: Text('Are you sure you want to permanently delete "$title"?'),
+      title: Text(softDelete ? 'Cancel entry?' : 'Delete entry?'),
+      content: Text(
+        softDelete
+            ? 'Cancel "$title"? The record remains in the audit trail.'
+            : 'Are you sure you want to permanently delete "$title"?',
+      ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
         ElevatedButton(
@@ -122,7 +131,10 @@ class _SettingsDeleteDialog extends StatelessWidget {
             Navigator.pop(context);
           },
           style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-          child: const Text('Delete', style: TextStyle(color: Colors.white)),
+          child: Text(
+            softDelete ? 'Cancel entry' : 'Delete',
+            style: const TextStyle(color: Colors.white),
+          ),
         ),
       ],
     );
@@ -200,10 +212,7 @@ class _DynamicListScreenState extends State<DynamicListScreen> {
             .where('status', isNotEqualTo: 'Booking Completed')
             .snapshots();
       case 'approveExpenses':
-        return firestore
-            .collection('driver_submissions')
-            .where('status', isEqualTo: 'pending')
-            .snapshots();
+        return firestore.collection('driver_submissions').snapshots();
       case 'familyCreditDebit':
         return firestore
             .collection('transactions')
@@ -223,6 +232,10 @@ class _DynamicListScreenState extends State<DynamicListScreen> {
 
   // Study: Standard dynamic matching and logic from web erp pages
   bool _filterItem(Map<String, dynamic> data) {
+    if (widget.listType == 'approveExpenses') {
+      final status = (data['status'] ?? 'pending').toString().toLowerCase();
+      if (status != 'pending' && status != 'pending approval') return false;
+    }
     if (_searchQuery.isEmpty) return true;
     final query = _searchQuery.toLowerCase();
 
@@ -246,9 +259,37 @@ class _DynamicListScreenState extends State<DynamicListScreen> {
 
   Future<void> _deleteDoc(String docId) async {
     try {
-      await FirebaseFirestore.instance.collection(widget.collection).doc(docId).delete();
+      final isFinancial = const {
+        'transactions',
+        'driver_submissions',
+        'loans',
+      }.contains(widget.collection);
+      if (isFinancial) {
+        await FirebaseFirestore.instance
+            .collection(widget.collection)
+            .doc(docId)
+            .update({
+              'status': 'cancelled',
+              'isDeleted': true,
+              'cancelledAt': DateTime.now().toUtc().toIso8601String(),
+              'cancellationReason': 'Cancelled from Admin app',
+            });
+      } else {
+        await FirebaseFirestore.instance
+            .collection(widget.collection)
+            .doc(docId)
+            .delete();
+      }
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Item deleted successfully')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              isFinancial
+                  ? 'Entry cancelled and retained for audit.'
+                  : 'Item deleted successfully',
+            ),
+          ),
+        );
       }
     } catch (e) {
       if (mounted) {
@@ -259,23 +300,41 @@ class _DynamicListScreenState extends State<DynamicListScreen> {
 
   void _handleApproveExpense(String docId, Map<String, dynamic> data) async {
     try {
-      // 1. Mark submission approved
-      await FirebaseFirestore.instance.collection('driver_submissions').doc(docId).update({
-        'status': 'Approved',
-        'updatedAt': DateTime.now().toIso8601String(),
-      });
-
-      // 2. Create double-entry transaction record
-      await FirebaseFirestore.instance.collection('transactions').add({
-        'voucherNo': 'DRV-${data['driverName'] ?? 'EXP'}-${DateTime.now().millisecondsSinceEpoch}',
-        'date': DateTime.now().toIso8601String().substring(0, 10),
-        'payeeName': data['driverName'] ?? 'Driver',
-        'amount': data['amount'] ?? 0,
-        'category': data['category'] ?? 'Driver Expense',
-        'notes': data['notes'] ?? 'Driver submitted expense approved',
-        'paymentAccount': data['paymentAccount'] ?? 'Cash Account',
-        'type': 'OUT',
-        'createdAt': DateTime.now().toIso8601String(),
+      final firestore = FirebaseFirestore.instance;
+      final submissionRef = firestore.collection('driver_submissions').doc(docId);
+      final transactionRef = firestore.collection('transactions').doc();
+      await firestore.runTransaction((transaction) async {
+        final current = await transaction.get(submissionRef);
+        if (!current.exists) throw Exception('Submission no longer exists.');
+        final currentData = current.data()!;
+        if ((currentData['status'] ?? 'pending').toString().toLowerCase() !=
+            'pending') {
+          throw Exception('This submission has already been decided.');
+        }
+        final now = DateTime.now().toUtc().toIso8601String();
+        transaction.update(submissionRef, {
+          'status': 'approved',
+          'updatedAt': now,
+          'approvedAt': now,
+          'approvedTransactionId': transactionRef.id,
+        });
+        transaction.set(transactionRef, {
+          'voucherNo':
+              'DRV-${currentData['driverName'] ?? 'EXP'}-${DateTime.now().millisecondsSinceEpoch}',
+          'date': now.substring(0, 10),
+          'payeeName': currentData['driverName'] ?? 'Driver',
+          'driverName': currentData['driverName'] ?? 'Driver',
+          'amount': currentData['amount'] ?? 0,
+          'category': currentData['category'] ?? 'Driver Expense',
+          'notes':
+              currentData['notes'] ?? 'Driver submitted expense approved',
+          'paymentAccount': currentData['paymentAccount'] ?? 'Cash Account',
+          'deductionSource': currentData['deductionSource'],
+          'sourceSubmissionId': docId,
+          'type': 'OUT',
+          'status': 'approved',
+          'createdAt': now,
+        });
       });
 
       if (mounted) {
@@ -886,6 +945,11 @@ class _DynamicListScreenState extends State<DynamicListScreen> {
                     builder: (context) => _SettingsDeleteDialog(
                       title: getField('name', def: getField('number', def: getField('estimateId', def: getField('voucherNo', def: docId)))),
                       onDelete: () => _deleteDoc(docId),
+                      softDelete: const {
+                        'transactions',
+                        'driver_submissions',
+                        'loans',
+                      }.contains(widget.collection),
                     ),
                   );
                 },

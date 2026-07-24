@@ -3,8 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:socket_io_client/socket_io_client.dart' as io;
-import 'package:http/http.dart' as http;
-import 'dart:convert';
+import '../services/api_client.dart';
 
 class MapScreen extends StatefulWidget {
   const MapScreen({super.key});
@@ -25,7 +24,6 @@ class _MapScreenState extends State<MapScreen> {
   Position? _adminLocation;
   double? _distanceKm;
 
-  static const String _backendUrl = "https://vel-backend-5l0o.onrender.com";
   io.Socket? _socket;
   final Map<String, LatLng> _driverLocations = {};
 
@@ -47,21 +45,18 @@ class _MapScreenState extends State<MapScreen> {
   void _initSocket() async {
     // 1. Initial REST API load of current driver positions
     try {
-      final res = await http.get(Uri.parse("$_backendUrl/api/driver/locations"));
-      if (res.statusCode == 200) {
-        final List<dynamic> data = json.decode(res.body);
-        if (mounted) {
-          setState(() {
-            for (final item in data) {
-              final driverName = (item['driverName'] ?? item['id'] ?? '').toString();
-              final lat = _toDouble(item['latitude']);
-              final lng = _toDouble(item['longitude']);
-              if (driverName.isNotEmpty && lat != null && lng != null) {
-                _driverLocations[driverName] = LatLng(lat, lng);
-              }
+      final data = await ApiClient.instance.getJson('/api/driver/locations');
+      if (data is List && mounted) {
+        setState(() {
+          for (final item in data) {
+            final driverName = (item['driverName'] ?? item['id'] ?? '').toString();
+            final lat = _toDouble(item['latitude']);
+            final lng = _toDouble(item['longitude']);
+            if (driverName.isNotEmpty && lat != null && lng != null) {
+              _driverLocations[driverName] = LatLng(lat, lng);
             }
-          });
-        }
+          }
+        });
       }
     } catch (e) {
       debugPrint("Error fetching initial driver locations: $e");
@@ -69,10 +64,12 @@ class _MapScreenState extends State<MapScreen> {
 
     // 2. Setup Socket.io client connection
     try {
+      final authHeaders = await ApiClient.instance.authorizationHeaders();
       _socket = io.io(
-        _backendUrl,
+        ApiClient.baseUrl,
         io.OptionBuilder()
-            .setTransports(['websocket']) // use websocket transport
+            .setTransports(['websocket'])
+            .setExtraHeaders(authHeaders)
             .disableAutoConnect()
             .build(),
       );
@@ -168,16 +165,11 @@ class _MapScreenState extends State<MapScreen> {
     setState(() => _isLoadingHistory = true);
 
     try {
-      final url = "$_backendUrl/api/driver/location-history/${Uri.encodeComponent(_selectedDriver!)}";
-      final res = await http.get(Uri.parse(url));
-
-      if (res.statusCode != 200) {
-        throw Exception("Failed to load history from backend: ${res.statusCode}");
-      }
-
-      final List<dynamic> data = json.decode(res.body);
+      final data = await ApiClient.instance.getJson(
+        '/api/driver/location-history/${Uri.encodeComponent(_selectedDriver!)}',
+      );
       final points = <LatLng>[];
-      for (final item in data) {
+      for (final item in data as List) {
         final lat = _toDouble(item['lat']);
         final lng = _toDouble(item['lng']);
         if (lat != null && lng != null) points.add(LatLng(lat, lng));

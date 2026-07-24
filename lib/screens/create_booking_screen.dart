@@ -487,7 +487,7 @@ class _CreateBookingScreenState extends State<CreateBookingScreen> {
     bool isRequired = false,
   }) {
     return DropdownButtonFormField<String>(
-      value: value,
+      initialValue: value,
       items: items.map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
       onChanged: onChanged,
       validator: isRequired ? (v) => v == null || v.isEmpty ? 'Required' : null : null,

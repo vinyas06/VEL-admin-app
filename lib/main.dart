@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'firebase_options.dart';
 import 'screens/login_screen.dart';
 import 'screens/dashboard_screen.dart';
+import 'services/api_client.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -12,14 +13,14 @@ void main() async {
 
   final prefs = await SharedPreferences.getInstance();
   final isDarkMode = prefs.getBool('isDarkMode') ?? true;
-  final currentUser = prefs.getString('currentUser');
+  final hasSession = await ApiClient.instance.hasSession;
 
   runApp(
     MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => ThemeProvider(isDarkMode)),
       ],
-      child: VelAdminApp(initialUser: currentUser),
+      child: VelAdminApp(hasSession: hasSession),
     ),
   );
 }
@@ -39,8 +40,8 @@ class ThemeProvider extends ChangeNotifier {
 }
 
 class VelAdminApp extends StatelessWidget {
-  final String? initialUser;
-  const VelAdminApp({super.key, this.initialUser});
+  final bool hasSession;
+  const VelAdminApp({super.key, required this.hasSession});
 
   @override
   Widget build(BuildContext context) {
@@ -94,7 +95,7 @@ class VelAdminApp extends StatelessWidget {
       theme: lightTheme,
       darkTheme: darkTheme,
       themeMode: themeProvider.isDarkMode ? ThemeMode.dark : ThemeMode.light,
-      home: initialUser != null ? const DashboardScreen() : const LoginScreen(),
+      home: hasSession ? const DashboardScreen() : const LoginScreen(),
     );
   }
 }

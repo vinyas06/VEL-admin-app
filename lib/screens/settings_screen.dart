@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:provider/provider.dart';
 import '../main.dart';
 import 'create_booking_screen.dart';
@@ -12,6 +13,8 @@ import 'activity_logs_screen.dart';
 import 'document_alerts_screen.dart';
 import 'party_ledger_screen.dart';
 import 'driver_salary_screen.dart';
+import 'driver_finance_screen.dart';
+import 'commission_rules_screen.dart';
 import 'backup_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -31,6 +34,119 @@ class _SettingsScreenState extends State<SettingsScreen> {
     'Accounts': false,
     'Data Tools': false,
   };
+  bool _driverBookingEnabled = true;
+  int _salaryPayoutDay = 10;
+  bool _loadingSystemSettings = true;
+  bool _savingSystemSettings = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSystemSettings();
+  }
+
+  Future<void> _loadSystemSettings() async {
+    try {
+      final snap = await FirebaseFirestore.instance
+          .collection('settings')
+          .doc('company_profile')
+          .get();
+      final data = snap.data() ?? {};
+      if (mounted) {
+        setState(() {
+          _driverBookingEnabled = data['driverBookingEnabled'] != false;
+          _salaryPayoutDay = _parseSalaryDay(data['salaryPayoutDay']);
+          _loadingSystemSettings = false;
+        });
+      }
+    } catch (e) {
+      debugPrint('System settings load error: $e');
+      if (mounted) setState(() => _loadingSystemSettings = false);
+    }
+  }
+
+  int _parseSalaryDay(dynamic value) {
+    final parsed = int.tryParse(value?.toString() ?? '') ?? 10;
+    return parsed.clamp(1, 31);
+  }
+
+  Future<void> _saveSystemSettings({
+    bool? driverBookingEnabled,
+    int? salaryPayoutDay,
+  }) async {
+    final nextDriverBookingEnabled =
+        driverBookingEnabled ?? _driverBookingEnabled;
+    final nextSalaryPayoutDay = (salaryPayoutDay ?? _salaryPayoutDay).clamp(
+      1,
+      31,
+    );
+
+    setState(() {
+      _savingSystemSettings = true;
+      _driverBookingEnabled = nextDriverBookingEnabled;
+      _salaryPayoutDay = nextSalaryPayoutDay;
+    });
+
+    try {
+      await FirebaseFirestore.instance
+          .collection('settings')
+          .doc('company_profile')
+          .set({
+            'driverBookingEnabled': nextDriverBookingEnabled,
+            'salaryPayoutDay': nextSalaryPayoutDay,
+            'updatedAt': DateTime.now().toIso8601String(),
+          }, SetOptions(merge: true));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('System settings updated.')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to update settings: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _savingSystemSettings = false);
+    }
+  }
+
+  Future<void> _editSalaryPayoutDay() async {
+    final controller = TextEditingController(text: _salaryPayoutDay.toString());
+    final result = await showDialog<int>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Monthly Salary Date'),
+        content: TextField(
+          controller: controller,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(
+            labelText: 'Day of month',
+            helperText: 'Example: 10 means salary date is the 10th every month.',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              Navigator.pop(context, _parseSalaryDay(controller.text));
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+
+    controller.dispose();
+    if (result != null) {
+      await _saveSystemSettings(salaryPayoutDay: result);
+    }
+  }
 
   void _toggleSection(String key) {
     setState(() {
@@ -97,6 +213,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
         ),
+        const SizedBox(height: 24),
+
+        _buildSystemSettingsCard(isDark),
         const SizedBox(height: 24),
 
         // 1. OVERVIEW SECTION
@@ -397,8 +516,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           _buildItemTile(
+            title: 'Driver Finance & Settlements',
+            subtitle: 'Salary, commission, cash, advances, and audited settlements',
+            icon: Icons.account_balance_wallet_outlined,
+            color: Colors.blue,
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const DriverFinanceScreen()),
+            ),
+          ),
+          _buildItemTile(
+            title: 'Driver Commission Rules',
+            subtitle: 'Rates by vehicle, city, service, trip, or driver category',
+            icon: Icons.rule,
+            color: Colors.indigo,
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const CommissionRulesScreen()),
+            ),
+          ),
+          _buildItemTile(
             title: 'Driver Salary Ledger',
-            subtitle: 'Calculate salary and payouts',
+            subtitle: 'View the existing monthly salary ledger',
             icon: Icons.payments,
             color: Colors.teal,
             onTap: () => Navigator.push(
@@ -486,6 +625,68 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  Widget _buildSystemSettingsCard(bool isDark) {
+    return Card(
+      color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: _loadingSystemSettings
+            ? const Center(child: CircularProgressIndicator())
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.tune, color: Colors.blueAccent),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'System Controls',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: isDark ? Colors.white : Colors.black87,
+                          ),
+                        ),
+                      ),
+                      if (_savingSystemSettings)
+                        const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Driver app booking'),
+                    subtitle: const Text(
+                      'Allow drivers to create bookings from the driver app.',
+                    ),
+                    value: _driverBookingEnabled,
+                    onChanged: _savingSystemSettings
+                        ? null
+                        : (value) =>
+                              _saveSystemSettings(driverBookingEnabled: value),
+                  ),
+                  const Divider(),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.calendar_month_outlined),
+                    title: const Text('Monthly salary date'),
+                    subtitle: Text(
+                      'Salary date is day $_salaryPayoutDay of every month.',
+                    ),
+                    trailing: const Icon(Icons.edit_outlined),
+                    onTap: _savingSystemSettings ? null : _editSalaryPayoutDay,
+                  ),
+                ],
+              ),
+      ),
+    );
+  }
+
   Widget _buildSectionHeader(String title, IconData icon, String key) {
     final themeProvider = Provider.of<ThemeProvider>(context);
     final isDark = themeProvider.isDarkMode;
@@ -544,7 +745,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         leading: Container(
           padding: const EdgeInsets.all(8.0),
           decoration: BoxDecoration(
-            color: color.withOpacity(0.15),
+            color: color.withValues(alpha: 0.15),
             borderRadius: BorderRadius.circular(8.0),
           ),
           child: Icon(icon, color: color, size: 20),

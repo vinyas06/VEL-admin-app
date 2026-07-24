@@ -51,7 +51,7 @@ class ActivityLogsScreen extends StatelessWidget {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 child: ListTile(
                   leading: CircleAvatar(
-                    backgroundColor: Colors.blueAccent.withOpacity(0.12),
+                    backgroundColor: Colors.blueAccent.withValues(alpha: 0.12),
                     child: const Icon(Icons.history_toggle_off, color: Colors.blueAccent),
                   ),
                   title: Text(summary, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),

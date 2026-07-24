@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../main.dart';
 import 'login_screen.dart';
@@ -10,6 +9,7 @@ import 'booking_list_screen.dart';
 import 'add_agent_screen.dart';
 import 'financial_reports_screen.dart';
 import 'settings_screen.dart';
+import '../services/api_client.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -22,8 +22,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   int _currentIndex = 0;
 
   Future<void> _logout(BuildContext context) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.clear();
+    await ApiClient.instance.logout();
     if (context.mounted) {
       Navigator.of(
         context,

@@ -79,7 +79,7 @@ class DocumentAlertsScreen extends StatelessWidget {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 child: ListTile(
                   leading: CircleAvatar(
-                    backgroundColor: tagColor.withOpacity(0.12),
+                    backgroundColor: tagColor.withValues(alpha: 0.12),
                     child: Icon(expired ? Icons.error_outline : Icons.warning_amber_rounded, color: tagColor),
                   ),
                   title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),

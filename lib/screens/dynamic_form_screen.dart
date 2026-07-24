@@ -606,7 +606,7 @@ class _DynamicFormScreenState extends State<DynamicFormScreen> {
     }
 
     return DropdownButtonFormField<String>(
-      value: defaultVal,
+      initialValue: defaultVal,
       decoration: InputDecoration(
         labelText: label,
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
