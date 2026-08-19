@@ -60,6 +60,22 @@ class ApiClient {
     return Map<String, dynamic>.from(data['user'] as Map);
   }
 
+  Future<Map<String, dynamic>> firebaseLogin({
+    required String idToken,
+    String companyKey = 'vel',
+  }) async {
+    final response = await http
+        .post(
+          Uri.parse('$baseUrl/api/auth/firebase'),
+          headers: const {'Content-Type': 'application/json'},
+          body: jsonEncode({'idToken': idToken, 'companyKey': companyKey}),
+        )
+        .timeout(const Duration(seconds: 25));
+    final data = Map<String, dynamic>.from(_decode(response) as Map);
+    await _saveSession(data);
+    return Map<String, dynamic>.from(data['user'] as Map);
+  }
+
   Future<void> logout() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_accessTokenKey);
@@ -92,10 +108,7 @@ class ApiClient {
     return _authorizedRequest(
       (headers) => http.post(
         uri,
-        headers: {
-          ...headers,
-          'Idempotency-Key': ?idempotencyKey,
-        },
+        headers: {...headers, 'Idempotency-Key': ?idempotencyKey},
         body: jsonEncode(body),
       ),
     );
@@ -155,7 +168,9 @@ class ApiClient {
   dynamic _decode(http.Response response) {
     dynamic decoded;
     try {
-      decoded = response.body.isEmpty ? <String, dynamic>{} : jsonDecode(response.body);
+      decoded = response.body.isEmpty
+          ? <String, dynamic>{}
+          : jsonDecode(response.body);
     } catch (_) {
       throw ApiException(
         'The server returned an unreadable response.',

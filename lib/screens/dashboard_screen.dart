@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:provider/provider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../main.dart';
@@ -22,6 +23,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   int _currentIndex = 0;
 
   Future<void> _logout(BuildContext context) async {
+    await FirebaseAuth.instance.signOut();
     await ApiClient.instance.logout();
     if (context.mounted) {
       Navigator.of(
@@ -47,11 +49,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
         bodyContent = _buildAgentsTab();
         break;
       case 3:
-        bodyContent = SettingsScreen(onNavigate: (index) {
-          setState(() {
-            _currentIndex = index;
-          });
-        });
+        bodyContent = SettingsScreen(
+          onNavigate: (index) {
+            setState(() {
+              _currentIndex = index;
+            });
+          },
+        );
         break;
       default:
         bodyContent = _buildHomeTab(context);

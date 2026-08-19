@@ -12,6 +12,7 @@ void main() {
     );
 
     expect(find.text('VEL-Admin app'), findsOneWidget);
-    expect(find.text('Sign in to manage fleet operations'), findsOneWidget);
+    expect(find.text('Sign in securely with Firebase'), findsOneWidget);
+    expect(find.text('Continue with Google'), findsOneWidget);
   });
 }

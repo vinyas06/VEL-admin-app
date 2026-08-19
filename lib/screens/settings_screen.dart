@@ -12,7 +12,6 @@ import 'user_approvals_screen.dart';
 import 'activity_logs_screen.dart';
 import 'document_alerts_screen.dart';
 import 'party_ledger_screen.dart';
-import 'driver_salary_screen.dart';
 import 'driver_finance_screen.dart';
 import 'commission_rules_screen.dart';
 import 'backup_screen.dart';
@@ -537,12 +536,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           _buildItemTile(
             title: 'Driver Salary Ledger',
-            subtitle: 'View the existing monthly salary ledger',
+            subtitle: 'View the verified monthly finance and commission ledger',
             icon: Icons.payments,
             color: Colors.teal,
             onTap: () => Navigator.push(
               context,
-              MaterialPageRoute(builder: (_) => const DriverSalaryScreen()),
+              MaterialPageRoute(builder: (_) => const DriverFinanceScreen()),
             ),
           ),
           _buildItemTile(

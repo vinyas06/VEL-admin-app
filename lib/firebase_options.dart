@@ -48,7 +48,10 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'REDACTED',
-    appId: '1:958400204183:web:d6d3439cddc7d92c11c8d2', // Web AppId temporarily for Android, won't fully work without proper android configuration
+    appId: String.fromEnvironment(
+      'FIREBASE_ANDROID_APP_ID',
+      defaultValue: '1:958400204183:web:d6d3439cddc7d92c11c8d2',
+    ),
     messagingSenderId: '958400204183',
     projectId: 'vel-demo-80846',
     storageBucket: 'vel-demo-80846.firebasestorage.app',
@@ -56,9 +59,13 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'REDACTED',
-    appId: '1:958400204183:web:d6d3439cddc7d92c11c8d2', // Web AppId temporarily for iOS, won't fully work without proper ios configuration
+    appId: String.fromEnvironment(
+      'FIREBASE_IOS_APP_ID',
+      defaultValue: '1:958400204183:web:d6d3439cddc7d92c11c8d2',
+    ),
     messagingSenderId: '958400204183',
     projectId: 'vel-demo-80846',
     storageBucket: 'vel-demo-80846.firebasestorage.app',
+    iosBundleId: 'com.veerashaiva.vel.admin',
   );
 }
