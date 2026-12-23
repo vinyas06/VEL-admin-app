@@ -43,3 +43,20 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Local configuration and signing material
+.env
+.env.*
+!.env.example
+*.p12
+*.dpapi
+*.jks
+*.keystore
+key.properties
+service-account*.json
+*.pem
+.firebase/
+google-services.json
+GoogleService-Info.plist
+lib/firebase_keys.local.dart
+android/maps.local.properties

@@ -1,3 +1,4 @@
+import '../firebase_keys.local.dart' as local;
 import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/material.dart';
@@ -57,7 +58,7 @@ class _CreateBookingScreenState extends State<CreateBookingScreen> {
 
   Future<void> _initAutoFields() async {
     // Generate Tracking ID (Same as Web App)
-    _trackingIdCtrl.text = (100000 + Random().nextInt(900000)).toString();
+    _trackingIdCtrl.text = List.generate(16, (_) => Random.secure().nextInt(16).toRadixString(16)).join().toUpperCase();
 
     // Generate Default Loading Date
     _loadingDateCtrl.text = DateTime.now().toIso8601String().substring(0, 10);
@@ -102,7 +103,7 @@ class _CreateBookingScreenState extends State<CreateBookingScreen> {
     if (query.length < 3) return [];
     try {
       final res = await http.get(Uri.parse(
-          'https://api.geoapify.com/v1/geocode/autocomplete?text=$query&limit=5&apiKey=REDACTED'));
+          'https://api.geoapify.com/v1/geocode/autocomplete?text=$query&limit=5&apiKey=${local.geoapify}'));
       if (res.statusCode == 200) {
         final data = json.decode(res.body);
         final features = data['features'] as List;
@@ -117,7 +118,7 @@ class _CreateBookingScreenState extends State<CreateBookingScreen> {
   Future<void> _calculateDistance() async {
     if (_fromCoords == null || _toCoords == null) return;
     try {
-      final url = 'https://apis.mappls.com/advancedmaps/v1/REDACTED/route_adv/driving/${_fromCoords!['lon']},${_fromCoords!['lat']};${_toCoords!['lon']},${_toCoords!['lat']}';
+      final url = 'https://apis.mappls.com/advancedmaps/v1/${local.mappls}/route_adv/driving/${_fromCoords!['lon']},${_fromCoords!['lat']};${_toCoords!['lon']},${_toCoords!['lat']}';
       final res = await http.get(Uri.parse(url));
       if (res.statusCode == 200) {
         final data = json.decode(res.body);

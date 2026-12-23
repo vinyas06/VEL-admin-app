@@ -1,4 +1,5 @@
 // File generated manually for Firebase initialization
+import 'firebase_keys.local.dart' as local;
 import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, kIsWeb, TargetPlatform;
@@ -37,7 +38,7 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'REDACTED',
+    apiKey: local.webApiKey,
     appId: '1:958400204183:web:d6d3439cddc7d92c11c8d2',
     messagingSenderId: '958400204183',
     projectId: 'vel-demo-80846',
@@ -47,21 +48,17 @@ class DefaultFirebaseOptions {
   );
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'REDACTED',
-    appId: String.fromEnvironment(
-      'FIREBASE_ANDROID_APP_ID',
-      defaultValue: '1:958400204183:web:d6d3439cddc7d92c11c8d2',
-    ),
+    apiKey: local.androidApiKey,
+    appId: String.fromEnvironment('FIREBASE_ANDROID_APP_ID', defaultValue: '1:958400204183:android:8510ce31088ca8db11c8d2'),
     messagingSenderId: '958400204183',
     projectId: 'vel-demo-80846',
     storageBucket: 'vel-demo-80846.firebasestorage.app',
   );
 
   static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'REDACTED',
+    apiKey: local.iosApiKey,
     appId: String.fromEnvironment(
       'FIREBASE_IOS_APP_ID',
-      defaultValue: '1:958400204183:web:d6d3439cddc7d92c11c8d2',
     ),
     messagingSenderId: '958400204183',
     projectId: 'vel-demo-80846',

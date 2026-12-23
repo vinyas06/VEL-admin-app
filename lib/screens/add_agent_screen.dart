@@ -12,17 +12,17 @@ class _AddAgentScreenState extends State<AddAgentScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _usernameController = TextEditingController();
+  final _emailController = TextEditingController();
   final _phoneController = TextEditingController();
-  final _passwordController = TextEditingController();
-  String _role = 'agent';
+  String _role = 'staff';
   bool _saving = false;
 
   @override
   void dispose() {
     _nameController.dispose();
     _usernameController.dispose();
+    _emailController.dispose();
     _phoneController.dispose();
-    _passwordController.dispose();
     super.dispose();
   }
 
@@ -32,27 +32,32 @@ class _AddAgentScreenState extends State<AddAgentScreen> {
     setState(() => _saving = true);
     try {
       final username = _usernameController.text.trim().toLowerCase();
+      final email = _emailController.text.trim().toLowerCase();
       final data = {
         'name': _nameController.text.trim(),
         'username': username,
+        'email': email,
         'phone': _phoneController.text.trim(),
-        'password': _passwordController.text.trim(),
         'role': _role,
         'companyKey': 'vel',
-        'status': 'active',
+        'status': 'pending',
+        'requestedRole': _role,
+        'authProvider': 'google.com',
         'createdAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
       };
 
-      await FirebaseFirestore.instance
-          .collection('portal_users')
-          .doc('vel_$username')
-          .set(data, SetOptions(merge: true));
+      final db = FirebaseFirestore.instance;
+      final ref = db.collection('portal_users').doc('vel__$email');
+      await db.runTransaction((tx) async {
+        if ((await tx.get(ref)).exists) throw Exception('This account already exists.');
+        tx.set(ref, data);
+      });
 
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('Agent saved successfully')));
+      ).showSnackBar(const SnackBar(content: Text('Request saved for main admin approval')));
       Navigator.pop(context);
     } catch (e) {
       if (!mounted) return;
@@ -108,10 +113,10 @@ class _AddAgentScreenState extends State<AddAgentScreen> {
                 ),
                 const SizedBox(height: 14),
                 _field(
-                  controller: _passwordController,
-                  label: 'Password',
-                  icon: Icons.lock_outline,
-                  obscureText: true,
+                  controller: _emailController,
+                  label: 'Google Email',
+                  icon: Icons.email_outlined,
+                  keyboardType: TextInputType.emailAddress,
                   validator: _required,
                 ),
                 const SizedBox(height: 14),
@@ -123,15 +128,15 @@ class _AddAgentScreenState extends State<AddAgentScreen> {
                     border: OutlineInputBorder(),
                   ),
                   items: const [
-                    DropdownMenuItem(value: 'agent', child: Text('Agent')),
+                    DropdownMenuItem(value: 'staff', child: Text('Staff')),
                     DropdownMenuItem(value: 'admin', child: Text('Admin')),
                     DropdownMenuItem(
-                      value: 'main_admin',
-                      child: Text('Main Admin'),
+                      value: 'operations',
+                      child: Text('Operations'),
                     ),
                   ],
                   onChanged: (value) =>
-                      setState(() => _role = value ?? 'agent'),
+                      setState(() => _role = value ?? 'staff'),
                 ),
                 const SizedBox(height: 24),
                 SizedBox(

@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:provider/provider.dart';
@@ -9,11 +10,32 @@ import 'services/api_client.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  try {
+    if (DefaultFirebaseOptions.currentPlatform.appId.isNotEmpty) {
+      await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+    }
+  } catch (_) {
+    debugPrint('Firebase startup failed.');
+  }
 
   final prefs = await SharedPreferences.getInstance();
   final isDarkMode = prefs.getBool('isDarkMode') ?? true;
-  final hasSession = await ApiClient.instance.hasSession;
+  var hasSession = false;
+  if (Firebase.apps.isEmpty) await ApiClient.instance.logout();
+  if (Firebase.apps.isNotEmpty && await ApiClient.instance.hasSession) {
+    try {
+      final token = await FirebaseAuth.instance.currentUser?.getIdToken(true);
+      if (token == null) throw Exception('Sign in again.');
+      final user = await ApiClient.instance.firebaseLogin(idToken: token);
+      hasSession = const ['main_admin', 'admin', 'staff', 'operations'].contains(user['role']);
+    } catch (_) {
+      hasSession = false;
+    }
+    if (!hasSession) {
+      await ApiClient.instance.logout();
+      await FirebaseAuth.instance.signOut();
+    }
+  }
 
   runApp(
     MultiProvider(

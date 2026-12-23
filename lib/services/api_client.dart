@@ -39,27 +39,6 @@ class ApiClient {
     return decoded is Map<String, dynamic> ? decoded : null;
   }
 
-  Future<Map<String, dynamic>> login({
-    required String username,
-    required String password,
-    String companyKey = 'vel',
-  }) async {
-    final response = await http
-        .post(
-          Uri.parse('$baseUrl/api/auth/login'),
-          headers: const {'Content-Type': 'application/json'},
-          body: jsonEncode({
-            'username': username.trim().toLowerCase(),
-            'password': password,
-            'companyKey': companyKey,
-          }),
-        )
-        .timeout(const Duration(seconds: 25));
-    final data = Map<String, dynamic>.from(_decode(response) as Map);
-    await _saveSession(data);
-    return Map<String, dynamic>.from(data['user'] as Map);
-  }
-
   Future<Map<String, dynamic>> firebaseLogin({
     required String idToken,
     String companyKey = 'vel',

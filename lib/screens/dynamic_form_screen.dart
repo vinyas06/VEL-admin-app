@@ -5,7 +5,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 class DynamicFormScreen extends StatefulWidget {
   final String collection;
   final String title;
-  final String formType; // 'estimate', 'odoLog', 'vehicle', 'driver', 'party', 'loan', 'account', 'paymentIn', 'paymentOut', 'selfTransfer', 'expense', 'familyCreditDebit'
+  final String
+  formType; // 'estimate', 'odoLog', 'vehicle', 'driver', 'party', 'loan', 'account', 'paymentIn', 'paymentOut', 'selfTransfer', 'expense', 'familyCreditDebit'
 
   const DynamicFormScreen({
     super.key,
@@ -15,76 +16,76 @@ class DynamicFormScreen extends StatefulWidget {
   });
 
   factory DynamicFormScreen.estimate() => const DynamicFormScreen(
-        collection: 'estimates',
-        title: 'New Freight Estimate',
-        formType: 'estimate',
-      );
+    collection: 'estimates',
+    title: 'New Freight Estimate',
+    formType: 'estimate',
+  );
 
   factory DynamicFormScreen.odoLog() => const DynamicFormScreen(
-        collection: 'truck_odo_logs',
-        title: 'Log Truck Odometer',
-        formType: 'odoLog',
-      );
+    collection: 'truck_odo_logs',
+    title: 'Log Truck Odometer',
+    formType: 'odoLog',
+  );
 
   factory DynamicFormScreen.vehicle() => const DynamicFormScreen(
-        collection: 'vehicles',
-        title: 'Add Fleet Vehicle',
-        formType: 'vehicle',
-      );
+    collection: 'vehicles',
+    title: 'Add Fleet Vehicle',
+    formType: 'vehicle',
+  );
 
   factory DynamicFormScreen.driver() => const DynamicFormScreen(
-        collection: 'drivers',
-        title: 'Register Driver',
-        formType: 'driver',
-      );
+    collection: 'drivers',
+    title: 'Register Driver',
+    formType: 'driver',
+  );
 
   factory DynamicFormScreen.party() => const DynamicFormScreen(
-        collection: 'parties',
-        title: 'Add Customer Party',
-        formType: 'party',
-      );
+    collection: 'parties',
+    title: 'Add Customer Party',
+    formType: 'party',
+  );
 
   factory DynamicFormScreen.loan() => const DynamicFormScreen(
-        collection: 'loans',
-        title: 'Add EMI Loan Account',
-        formType: 'loan',
-      );
+    collection: 'loans',
+    title: 'Add EMI Loan Account',
+    formType: 'loan',
+  );
 
   factory DynamicFormScreen.account() => const DynamicFormScreen(
-        collection: 'accounts',
-        title: 'Add Cash/Bank Account',
-        formType: 'account',
-      );
+    collection: 'accounts',
+    title: 'Add Cash/Bank Account',
+    formType: 'account',
+  );
 
   factory DynamicFormScreen.paymentIn() => const DynamicFormScreen(
-        collection: 'transactions',
-        title: 'Add Payment In (Voucher)',
-        formType: 'paymentIn',
-      );
+    collection: 'transactions',
+    title: 'Add Payment In (Voucher)',
+    formType: 'paymentIn',
+  );
 
   factory DynamicFormScreen.paymentOut() => const DynamicFormScreen(
-        collection: 'transactions',
-        title: 'Add Payment Out (Voucher)',
-        formType: 'paymentOut',
-      );
+    collection: 'transactions',
+    title: 'Add Payment Out (Voucher)',
+    formType: 'paymentOut',
+  );
 
   factory DynamicFormScreen.selfTransfer() => const DynamicFormScreen(
-        collection: 'transactions',
-        title: 'Self Fund Transfer',
-        formType: 'selfTransfer',
-      );
+    collection: 'transactions',
+    title: 'Self Fund Transfer',
+    formType: 'selfTransfer',
+  );
 
   factory DynamicFormScreen.expense() => const DynamicFormScreen(
-        collection: 'transactions',
-        title: 'Add Direct Expense',
-        formType: 'expense',
-      );
+    collection: 'transactions',
+    title: 'Add Direct Expense',
+    formType: 'expense',
+  );
 
   factory DynamicFormScreen.familyCreditDebit() => const DynamicFormScreen(
-        collection: 'transactions',
-        title: 'Family Credit / Debit Entry',
-        formType: 'familyCreditDebit',
-      );
+    collection: 'transactions',
+    title: 'Family Credit / Debit Entry',
+    formType: 'familyCreditDebit',
+  );
 
   @override
   State<DynamicFormScreen> createState() => _DynamicFormScreenState();
@@ -117,7 +118,10 @@ class _DynamicFormScreenState extends State<DynamicFormScreen> {
       case 'estimate':
         _formData['estimateId'] = 'EST-${10000 + rand.nextInt(90000)}';
         _formData['dateRequested'] = today;
-        _formData['validUntil'] = DateTime.now().add(const Duration(days: 7)).toIso8601String().substring(0, 10);
+        _formData['validUntil'] = DateTime.now()
+            .add(const Duration(days: 7))
+            .toIso8601String()
+            .substring(0, 10);
         _formData['freightType'] = 'fixed';
         _formData['rate'] = 0.0;
         _formData['exactDistance'] = 0.0;
@@ -135,8 +139,6 @@ class _DynamicFormScreenState extends State<DynamicFormScreen> {
         _formData['pucExpiry'] = today;
         break;
       case 'driver':
-        _formData['driverLoginId'] = 'DRV-${1000 + rand.nextInt(9000)}';
-        _formData['bloodGroup'] = 'O+';
         _formData['salaryType'] = 'fixed';
         _formData['licenseExpiry'] = today;
         _formData['status'] = 'active';
@@ -181,16 +183,36 @@ class _DynamicFormScreenState extends State<DynamicFormScreen> {
 
   Future<void> _loadDropdownData() async {
     try {
-      final pSnap = await FirebaseFirestore.instance.collection('parties').get();
-      final vSnap = await FirebaseFirestore.instance.collection('vehicles').get();
-      final dSnap = await FirebaseFirestore.instance.collection('drivers').get();
-      final aSnap = await FirebaseFirestore.instance.collection('accounts').get();
+      final pSnap = await FirebaseFirestore.instance
+          .collection('parties')
+          .get();
+      final vSnap = await FirebaseFirestore.instance
+          .collection('vehicles')
+          .get();
+      final dSnap = await FirebaseFirestore.instance
+          .collection('drivers')
+          .get();
+      final aSnap = await FirebaseFirestore.instance
+          .collection('accounts')
+          .get();
 
       setState(() {
-        _parties = pSnap.docs.map((d) => d.data()['name']?.toString() ?? '').where((s) => s.isNotEmpty).toList();
-        _vehicles = vSnap.docs.map((d) => d.data()['number']?.toString() ?? '').where((s) => s.isNotEmpty).toList();
-        _drivers = dSnap.docs.map((d) => d.data()['name']?.toString() ?? '').where((s) => s.isNotEmpty).toList();
-        _accounts = aSnap.docs.map((d) => d.data()['accountName']?.toString() ?? '').where((s) => s.isNotEmpty).toList();
+        _parties = pSnap.docs
+            .map((d) => d.data()['name']?.toString() ?? '')
+            .where((s) => s.isNotEmpty)
+            .toList();
+        _vehicles = vSnap.docs
+            .map((d) => d.data()['number']?.toString() ?? '')
+            .where((s) => s.isNotEmpty)
+            .toList();
+        _drivers = dSnap.docs
+            .map((d) => d.data()['name']?.toString() ?? '')
+            .where((s) => s.isNotEmpty)
+            .toList();
+        _accounts = aSnap.docs
+            .map((d) => d.data()['accountName']?.toString() ?? '')
+            .where((s) => s.isNotEmpty)
+            .toList();
         _isLoadingDropdowns = false;
       });
     } catch (e) {
@@ -223,11 +245,16 @@ class _DynamicFormScreenState extends State<DynamicFormScreen> {
     setState(() => _isSaving = true);
 
     try {
+      if (widget.collection == 'drivers') {
+        _formData['email'] = _formData['email'].toString().trim().toLowerCase();
+      }
       _formData['createdAt'] = DateTime.now().toIso8601String();
       _formData['updatedAt'] = DateTime.now().toIso8601String();
 
       // Log action helper
-      await FirebaseFirestore.instance.collection(widget.collection).add(_formData);
+      await FirebaseFirestore.instance
+          .collection(widget.collection)
+          .add(_formData);
 
       // Log admin activity
       await FirebaseFirestore.instance.collection('activity_logs').add({
@@ -239,12 +266,16 @@ class _DynamicFormScreenState extends State<DynamicFormScreen> {
       });
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Entry saved successfully!')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Entry saved successfully!')),
+        );
         Navigator.pop(context);
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed to save to database: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to save to database: $e')),
+        );
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);
@@ -273,11 +304,22 @@ class _DynamicFormScreenState extends State<DynamicFormScreen> {
                           onPressed: _isSaving ? null : _saveForm,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Colors.blueAccent,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
                           ),
                           child: _isSaving
-                              ? const CircularProgressIndicator(color: Colors.white)
-                              : const Text('Save Entry', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white)),
+                              ? const CircularProgressIndicator(
+                                  color: Colors.white,
+                                )
+                              : const Text(
+                                  'Save Entry',
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.white,
+                                  ),
+                                ),
                         ),
                       ),
                     ],
@@ -304,22 +346,38 @@ class _DynamicFormScreenState extends State<DynamicFormScreen> {
           const SizedBox(height: 16),
           _buildDatePicker('Valid Until', 'validUntil'),
           const SizedBox(height: 16),
-          _buildDropdown('Freight Type', 'freightType', ['fixed', 'perKm'], onChanged: (val) {
-            _formData['freightType'] = val;
-            _calculateFreight();
-          }),
+          _buildDropdown(
+            'Freight Type',
+            'freightType',
+            ['fixed', 'perKm'],
+            onChanged: (val) {
+              _formData['freightType'] = val;
+              _calculateFreight();
+            },
+          ),
           const SizedBox(height: 16),
-          _buildNumberField('Rate (Rs)', 'rate', onChanged: (val) {
-            _formData['rate'] = double.tryParse(val) ?? 0.0;
-            _calculateFreight();
-          }),
+          _buildNumberField(
+            'Rate (Rs)',
+            'rate',
+            onChanged: (val) {
+              _formData['rate'] = double.tryParse(val) ?? 0.0;
+              _calculateFreight();
+            },
+          ),
           const SizedBox(height: 16),
-          _buildNumberField('Distance (KM)', 'exactDistance', onChanged: (val) {
-            _formData['exactDistance'] = double.tryParse(val) ?? 0.0;
-            _calculateFreight();
-          }),
+          _buildNumberField(
+            'Distance (KM)',
+            'exactDistance',
+            onChanged: (val) {
+              _formData['exactDistance'] = double.tryParse(val) ?? 0.0;
+              _calculateFreight();
+            },
+          ),
           const SizedBox(height: 16),
-          _buildReadOnlyField('Total Freight (Rs)', _formData['freight']?.toStringAsFixed(2) ?? '0.00'),
+          _buildReadOnlyField(
+            'Total Freight (Rs)',
+            _formData['freight']?.toStringAsFixed(2) ?? '0.00',
+          ),
           const SizedBox(height: 16),
           _buildTextField('Notes / Remarks', 'notes', isMultiline: true),
         ];
@@ -339,14 +397,26 @@ class _DynamicFormScreenState extends State<DynamicFormScreen> {
 
       case 'vehicle':
         return [
-          _buildTextField('Vehicle Number', 'number', validator: (val) {
-            if (val == null || val.trim().isEmpty) return 'Vehicle plate number is mandatory';
-            return null;
-          }),
+          _buildTextField(
+            'Vehicle Number',
+            'number',
+            validator: (val) {
+              if (val == null || val.trim().isEmpty) {
+                return 'Vehicle plate number is mandatory';
+              }
+              return null;
+            },
+          ),
           const SizedBox(height: 16),
           _buildTextField('Make & Model', 'makeModel'),
           const SizedBox(height: 16),
-          _buildDropdown('Vehicle Type', 'type', ['Open', 'Container', 'Trailer', 'Tanker', 'Other']),
+          _buildDropdown('Vehicle Type', 'type', [
+            'Open',
+            'Container',
+            'Trailer',
+            'Tanker',
+            'Other',
+          ]),
           const SizedBox(height: 16),
           _buildNumberField('Capacity (Tons)', 'capacity'),
           const SizedBox(height: 16),
@@ -369,32 +439,53 @@ class _DynamicFormScreenState extends State<DynamicFormScreen> {
 
       case 'driver':
         return [
-          _buildReadOnlyField('Driver Login ID', _formData['driverLoginId']),
+          _buildTextField(
+            'Driver Full Name',
+            'name',
+            validator: (val) => val!.isEmpty ? 'Name required' : null,
+          ),
           const SizedBox(height: 16),
-          _buildTextField('Driver Full Name', 'name', validator: (val) => val!.isEmpty ? 'Name required' : null),
+          _buildTextField(
+            'Phone Number',
+            'phone',
+            isNumber: true,
+            validator: (val) => val!.length < 10 ? 'Enter valid phone' : null,
+          ),
           const SizedBox(height: 16),
-          _buildTextField('Phone Number', 'phone', isNumber: true, validator: (val) => val!.length < 10 ? 'Enter valid phone' : null),
-          const SizedBox(height: 16),
-          _buildTextField('Login Password', 'password', validator: (val) => val!.isEmpty ? 'Password required' : null),
+          _buildTextField(
+            'Google Email',
+            'email',
+            validator: (val) => val != null && val.contains('@')
+                ? null
+                : 'Enter the driver\'s Google email',
+          ),
           const SizedBox(height: 16),
           _buildTextField('License Number', 'licenseNumber'),
           const SizedBox(height: 16),
           _buildDatePicker('License Expiry', 'licenseExpiry'),
           const SizedBox(height: 16),
-          _buildTextField('Aadhaar Number', 'aadhaarNumber'),
-          const SizedBox(height: 16),
-          _buildDropdown('Blood Group', 'bloodGroup', ['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-']),
-          const SizedBox(height: 16),
-          _buildDropdown('Salary Payout Type', 'salaryType', ['fixed', 'perKm']),
+          _buildDropdown('Salary Payout Type', 'salaryType', [
+            'fixed',
+            'perKm',
+            'fixed_batte',
+          ]),
           const SizedBox(height: 16),
           _buildNumberField('Salary Amount (Rs)', 'salary'),
+          if (_formData['salaryType'] == 'fixed_batte') ...[
+            const SizedBox(height: 16),
+            _buildNumberField('Daily batte per marked day (Rs)', 'batteRate'),
+          ],
           const SizedBox(height: 16),
           _buildDropdown('Driver Status', 'status', ['active', 'inactive']),
         ];
 
       case 'party':
         return [
-          _buildTextField('Customer/Party Name', 'name', validator: (val) => val!.isEmpty ? 'Name required' : null),
+          _buildTextField(
+            'Customer/Party Name',
+            'name',
+            validator: (val) => val!.isEmpty ? 'Name required' : null,
+          ),
           const SizedBox(height: 16),
           _buildTextField('Contact Phone', 'phone'),
           const SizedBox(height: 16),
@@ -407,7 +498,11 @@ class _DynamicFormScreenState extends State<DynamicFormScreen> {
 
       case 'loan':
         return [
-          _buildTextField('Loan Account Name', 'loanName', validator: (val) => val!.isEmpty ? 'Name required' : null),
+          _buildTextField(
+            'Loan Account Name',
+            'loanName',
+            validator: (val) => val!.isEmpty ? 'Name required' : null,
+          ),
           const SizedBox(height: 16),
           _buildTextField('Lender Bank', 'lender'),
           const SizedBox(height: 16),
@@ -422,7 +517,11 @@ class _DynamicFormScreenState extends State<DynamicFormScreen> {
 
       case 'account':
         return [
-          _buildTextField('Account/Cash Book Name', 'accountName', validator: (val) => val!.isEmpty ? 'Name required' : null),
+          _buildTextField(
+            'Account/Cash Book Name',
+            'accountName',
+            validator: (val) => val!.isEmpty ? 'Name required' : null,
+          ),
           const SizedBox(height: 16),
           _buildTextField('Account Number (Bank Only)', 'accountNumber'),
           const SizedBox(height: 16),
@@ -445,7 +544,11 @@ class _DynamicFormScreenState extends State<DynamicFormScreen> {
           const SizedBox(height: 16),
           _buildDropdown('Credit To Account', 'paymentAccount', _accounts),
           const SizedBox(height: 16),
-          _buildDropdown('Payment Mode', 'paymentMode', ['Cash', 'Bank', 'UPI']),
+          _buildDropdown('Payment Mode', 'paymentMode', [
+            'Cash',
+            'Bank',
+            'UPI',
+          ]),
           const SizedBox(height: 16),
           _buildTextField('Voucher Notes', 'notes', isMultiline: true),
         ];
@@ -456,13 +559,20 @@ class _DynamicFormScreenState extends State<DynamicFormScreen> {
           const SizedBox(height: 16),
           _buildDatePicker('Voucher Date', 'date'),
           const SizedBox(height: 16),
-          _buildDropdown('Payee Party / Driver', 'payeeName', [..._parties, ..._drivers]),
+          _buildDropdown('Payee Party / Driver', 'payeeName', [
+            ..._parties,
+            ..._drivers,
+          ]),
           const SizedBox(height: 16),
           _buildNumberField('Amount Paid (Rs)', 'amount'),
           const SizedBox(height: 16),
           _buildDropdown('Debit From Account', 'paymentAccount', _accounts),
           const SizedBox(height: 16),
-          _buildDropdown('Payment Mode', 'paymentMode', ['Cash', 'Bank', 'UPI']),
+          _buildDropdown('Payment Mode', 'paymentMode', [
+            'Cash',
+            'Bank',
+            'UPI',
+          ]),
           const SizedBox(height: 16),
           _buildTextField('Voucher Notes', 'notes', isMultiline: true),
         ];
@@ -500,14 +610,17 @@ class _DynamicFormScreenState extends State<DynamicFormScreen> {
             'Driver Batta',
             'Trip Allowance',
             'Vehicle Maintenance',
-            'AdBlue'
+            'AdBlue',
           ]),
           const SizedBox(height: 16),
           _buildNumberField('Amount Paid (Rs)', 'amount'),
           const SizedBox(height: 16),
           _buildDropdown('Paid From Account', 'paymentAccount', _accounts),
           const SizedBox(height: 16),
-          _buildDropdown('Target Vehicle (Optional)', 'vehicleNumber', ['None', ..._vehicles]),
+          _buildDropdown('Target Vehicle (Optional)', 'vehicleNumber', [
+            'None',
+            ..._vehicles,
+          ]),
           const SizedBox(height: 16),
           _buildTextField('Remarks', 'notes', isMultiline: true),
         ];
@@ -518,7 +631,11 @@ class _DynamicFormScreenState extends State<DynamicFormScreen> {
           const SizedBox(height: 16),
           _buildDatePicker('Voucher Date', 'date'),
           const SizedBox(height: 16),
-          _buildTextField('Family Member Name', 'familyName', validator: (val) => val!.isEmpty ? 'Name required' : null),
+          _buildTextField(
+            'Family Member Name',
+            'familyName',
+            validator: (val) => val!.isEmpty ? 'Name required' : null,
+          ),
           const SizedBox(height: 16),
           _buildDropdown('Entry Type', 'type', ['IN', 'OUT']),
           const SizedBox(height: 16),
@@ -565,7 +682,9 @@ class _DynamicFormScreenState extends State<DynamicFormScreen> {
           ? TextInputType.multiline
           : (isNumber ? TextInputType.number : TextInputType.text),
       maxLines: isMultiline ? 3 : 1,
-      validator: validator ?? (val) => (val == null || val.trim().isEmpty) ? 'Required' : null,
+      validator:
+          validator ??
+          (val) => (val == null || val.trim().isEmpty) ? 'Required' : null,
       onSaved: (val) {
         if (key == 'number') {
           _formData[key] = val?.trim().toUpperCase();
@@ -576,7 +695,11 @@ class _DynamicFormScreenState extends State<DynamicFormScreen> {
     );
   }
 
-  Widget _buildNumberField(String label, String key, {Function(String)? onChanged}) {
+  Widget _buildNumberField(
+    String label,
+    String key, {
+    Function(String)? onChanged,
+  }) {
     return TextFormField(
       decoration: InputDecoration(
         labelText: label,
@@ -585,6 +708,8 @@ class _DynamicFormScreenState extends State<DynamicFormScreen> {
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       validator: (val) {
         if (val == null || val.trim().isEmpty) return 'Required';
+        if ((key == 'batteRate' || key == 'salary') && !RegExp(r'^\d+(\.\d{1,2})?$').hasMatch(val)) return 'Enter rupees and up to two decimals';
+        if (key == 'batteRate' && (double.tryParse(val) ?? 0) <= 0) return 'Enter a positive daily rate';
         if (double.tryParse(val) == null) return 'Enter valid amount';
         return null;
       },
@@ -600,7 +725,9 @@ class _DynamicFormScreenState extends State<DynamicFormScreen> {
     Function(dynamic)? onChanged,
   }) {
     final value = _formData[key];
-    final defaultVal = options.isNotEmpty ? (options.contains(value) ? value : options[0]) : null;
+    final defaultVal = options.isNotEmpty
+        ? (options.contains(value) ? value : options[0])
+        : null;
     if (defaultVal != null) {
       _formData[key] = defaultVal;
     }
@@ -611,7 +738,9 @@ class _DynamicFormScreenState extends State<DynamicFormScreen> {
         labelText: label,
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
       ),
-      items: options.map((opt) => DropdownMenuItem(value: opt, child: Text(opt))).toList(),
+      items: options
+          .map((opt) => DropdownMenuItem(value: opt, child: Text(opt == 'fixed_batte' ? 'Fixed + daily batte' : opt)))
+          .toList(),
       onChanged: onChanged ?? (val) => setState(() => _formData[key] = val),
     );
   }
@@ -628,7 +757,8 @@ class _DynamicFormScreenState extends State<DynamicFormScreen> {
       onTap: () async {
         final date = await showDatePicker(
           context: context,
-          initialDate: DateTime.tryParse(_formData[key] ?? '') ?? DateTime.now(),
+          initialDate:
+              DateTime.tryParse(_formData[key] ?? '') ?? DateTime.now(),
           firstDate: DateTime(2000),
           lastDate: DateTime(2100),
         );

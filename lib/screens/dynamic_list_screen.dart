@@ -307,8 +307,7 @@ class _DynamicListScreenState extends State<DynamicListScreen> {
         final current = await transaction.get(submissionRef);
         if (!current.exists) throw Exception('Submission no longer exists.');
         final currentData = current.data()!;
-        if ((currentData['status'] ?? 'pending').toString().toLowerCase() !=
-            'pending') {
+        if (!const ['pending', 'pending approval'].contains((currentData['status'] ?? 'pending').toString().toLowerCase())) {
           throw Exception('This submission has already been decided.');
         }
         final now = DateTime.now().toUtc().toIso8601String();
@@ -321,7 +320,9 @@ class _DynamicListScreenState extends State<DynamicListScreen> {
         transaction.set(transactionRef, {
           'voucherNo':
               'DRV-${currentData['driverName'] ?? 'EXP'}-${DateTime.now().millisecondsSinceEpoch}',
-          'date': now.substring(0, 10),
+          'date': currentData['date'] ?? now.substring(0, 10),
+          'bookingId': currentData['bookingId'] ?? '',
+          'attachments': currentData['attachments'] ?? [],
           'payeeName': currentData['driverName'] ?? 'Driver',
           'driverName': currentData['driverName'] ?? 'Driver',
           'amount': currentData['amount'] ?? 0,
@@ -349,9 +350,14 @@ class _DynamicListScreenState extends State<DynamicListScreen> {
 
   void _handleRejectExpense(String docId) async {
     try {
-      await FirebaseFirestore.instance.collection('driver_submissions').doc(docId).update({
-        'status': 'Rejected',
-        'updatedAt': DateTime.now().toIso8601String(),
+      final db = FirebaseFirestore.instance;
+      final ref = db.collection('driver_submissions').doc(docId);
+      await db.runTransaction((tx) async {
+        final current = await tx.get(ref);
+        if (!current.exists || !const ['pending', 'pending approval'].contains((current.data()?['status'] ?? 'pending').toString().toLowerCase())) {
+          throw Exception('This submission has already been decided.');
+        }
+        tx.update(ref, {'status':'rejected','updatedAt':DateTime.now().toUtc().toIso8601String()});
       });
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Expense Rejected')));

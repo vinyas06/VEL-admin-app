@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/api_client.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class DriverSalaryScreen extends StatefulWidget {
@@ -113,6 +114,34 @@ class _DriverSalaryScreenState extends State<DriverSalaryScreen> {
     );
   }
 
+  bool _saving = false;
+  Future<void> _markDuty(String id, num rate) async {
+    final first = DateTime.parse('$_selectedMonth-01');
+    final now = DateTime.now().toUtc().add(const Duration(hours: 5, minutes: 30));
+    final today = DateTime(now.year, now.month, now.day);
+    if (first.isAfter(today)) return;
+    final end = DateTime(first.year, first.month + 1, 0);
+    final day = await showDatePicker(context: context, firstDate: first,
+      initialDate: end.isAfter(today) ? today : end, lastDate: end.isAfter(today) ? today : end);
+    if (day == null || !mounted) return;
+    final date = day.toIso8601String().substring(0,10);
+    final confirm = await showDialog<bool>(context: context,builder: (ctx)=>AlertDialog(
+      title: const Text('Mark duty day?'),
+      content: Text('$_selectedDriver on $date earns Rs $rate batte.'),
+      actions: [TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Mark duty'))]));
+    if(confirm != true || !mounted) return;
+    setState(()=>_saving=true);
+    try {
+      await ApiClient.instance.postJson('/api/finance/drivers/$id/batte', {'action':'mark','date':date,'rate':rate});
+      if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Duty recorded')));
+    } catch(e) {
+      if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));
+    } finally {
+      if(mounted) setState(()=>_saving=false);
+    }
+  }
+
   Widget _buildSalaryLedgerView() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
@@ -131,13 +160,27 @@ class _DriverSalaryScreenState extends State<DriverSalaryScreen> {
         final double tripCommissions = summary['commissions'];
         final double totalAdvances = summary['advances'];
         final double totalPaid = summary['paid'];
-        final double netPayable = (baseSalary + tripCommissions) - (totalAdvances + totalPaid);
+        final batte = summary['batte'] as Map;
+        final earned = (batte['batteEarned'] as num).toDouble();
+        final paidBatte = (batte['battePaid'] as num).toDouble();
+        final double netPayable = baseSalary + tripCommissions + earned - totalAdvances - totalPaid - paidBatte;
         final List<Map<String, dynamic>> trips = summary['trips'];
         final List<Map<String, dynamic>> transactions = summary['transactions'];
 
         return ListView(
           padding: const EdgeInsets.symmetric(horizontal: 16.0),
           children: [
+            if (batte['salaryType'] == 'fixed_batte' || earned > 0 || paidBatte > 0)
+              Card(child: Padding(padding: const EdgeInsets.all(14),child:Column(children:[
+                Text('Daily batte · ${batte['dutyDays']} duty days'),
+                _buildRowItem('Earned this month', earned),
+                _buildRowItem('Paid this month', paidBatte),
+                _buildRowItem('Paid through month', (batte['battePaidToDate'] as num).toDouble()),
+                _buildRowItem('Due through month', (batte['batteDueToDate'] as num).toDouble()),
+                Text((batte['dutyDates'] as List).join(', ')),
+                if(batte['salaryType']=='fixed_batte') FilledButton(onPressed:_saving ? null : ()=>_markDuty(summary['driverId'],batte['batteRate']),child:const Text('Mark duty day')),
+                const Text('Record batte payments in the web salary ledger.'),
+              ]))),
             // Net Payout Highlight
             Card(
               color: netPayable >= 0 ? Colors.teal.shade100 : Colors.red.shade100,
@@ -146,7 +189,7 @@ class _DriverSalaryScreenState extends State<DriverSalaryScreen> {
                 title: const Text('Net Payable / (Due)', style: TextStyle(fontWeight: FontWeight.bold)),
                 subtitle: Text('Month: $_selectedMonth'),
                 trailing: Text(
-                  'Rs ${netPayable.toStringAsFixed(0)}',
+                  'Rs ${netPayable.toStringAsFixed(2)}',
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 22,
@@ -177,7 +220,7 @@ class _DriverSalaryScreenState extends State<DriverSalaryScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         const Text('Total Net Earnings', style: TextStyle(fontWeight: FontWeight.bold)),
-                        Text('Rs ${(baseSalary + tripCommissions).toStringAsFixed(0)}', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.green)),
+                        Text('Rs ${(baseSalary + tripCommissions + earned).toStringAsFixed(2)}', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.green)),
                       ],
                     ),
                   ],
@@ -201,7 +244,7 @@ class _DriverSalaryScreenState extends State<DriverSalaryScreen> {
                           leading: Icon(Icons.local_shipping, color: isDriver2 ? Colors.purple : Colors.blue),
                           title: Text('#${trip['trackingId']} - ${trip['party']}'),
                           subtitle: Text('Route: ${trip['from']} → ${trip['to']}\nType: ${isDriver2 ? 'Co-Driver (2nd)' : 'Primary Driver'}'),
-                          trailing: Text('Rs ${freight.toStringAsFixed(0)}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                          trailing: Text('Rs ${freight.toStringAsFixed(2)}', style: const TextStyle(fontWeight: FontWeight.bold)),
                         ),
                       );
                     }).toList(),
@@ -222,7 +265,7 @@ class _DriverSalaryScreenState extends State<DriverSalaryScreen> {
                           leading: const Icon(Icons.payment, color: Colors.green),
                           title: Text('${t['category']} (${t['voucher']})'),
                           subtitle: Text('Date: ${t['date']} | Account: ${t['account']}'),
-                          trailing: Text('Rs ${amt.toStringAsFixed(0)}', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.red)),
+                          trailing: Text('Rs ${amt.toStringAsFixed(2)}', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.red)),
                         ),
                       );
                     }).toList(),
@@ -242,7 +285,7 @@ class _DriverSalaryScreenState extends State<DriverSalaryScreen> {
         children: [
           Text(label, style: const TextStyle(color: Colors.grey)),
           Text(
-            '${isNegative ? "-" : ""} Rs ${value.toStringAsFixed(0)}',
+            '${isNegative ? "-" : ""} Rs ${value.toStringAsFixed(2)}',
             style: TextStyle(
               fontWeight: FontWeight.w600,
               color: isNegative ? Colors.red : Colors.black87,
@@ -361,7 +404,18 @@ class _DriverSalaryScreenState extends State<DriverSalaryScreen> {
       }
     }
 
+    final id = dSnap.docs.single.id;
+    final start = DateTime.parse('$monthKey-01');
+    final end = DateTime(start.year,start.month+1,0).toIso8601String().substring(0,10);
+    final result = await ApiClient.instance.getJson('/api/finance/drivers/$id/summary',query:{'from':'$monthKey-01','to':end});
+    final batte = result['salaryBreakdown'] as Map;
+    if (batte['salaryType']=='fixed_batte') {
+      baseSalary=(batte['fixedSalary'] as num).toDouble();
+      commissions=0;
+    }
     return {
+      'driverId':id,
+      'batte':batte,
       'baseSalary': baseSalary,
       'commissions': commissions,
       'advances': advances,

@@ -1,3 +1,4 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -14,17 +15,12 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _emailController = TextEditingController();
-  final _passwordController = TextEditingController();
   bool _isLoading = false;
   bool _googleInitialized = false;
   String _errorMessage = '';
-  String _successMessage = '';
 
   @override
   void dispose() {
-    _emailController.dispose();
-    _passwordController.dispose();
     super.dispose();
   }
 
@@ -59,28 +55,11 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  Future<void> _login() async {
-    final email = _emailController.text.trim().toLowerCase();
-    final password = _passwordController.text;
-    if (email.isEmpty || password.isEmpty) {
-      setState(() => _errorMessage = 'Please enter email and password.');
+  Future<void> _googleLogin() async {
+    if (Firebase.apps.isEmpty) {
+      setState(() => _errorMessage = 'Google sign-in is unavailable. Ask VEL for a build configured for this device.');
       return;
     }
-
-    await _runLogin(() async {
-      final credential = await FirebaseAuth.instance.signInWithEmailAndPassword(
-        email: email,
-        password: password,
-      );
-      final user = credential.user;
-      if (user == null) {
-        throw Exception('Firebase sign-in did not return a user.');
-      }
-      await _finishFirebaseLogin(user);
-    });
-  }
-
-  Future<void> _googleLogin() async {
     await _runLogin(() async {
       UserCredential credential;
       if (kIsWeb) {
@@ -90,9 +69,7 @@ class _LoginScreenState extends State<LoginScreen> {
         );
       } else {
         if (!_googleInitialized) {
-          const serverClientId = String.fromEnvironment(
-            'GOOGLE_SERVER_CLIENT_ID',
-          );
+          const serverClientId = String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID', defaultValue: '958400204183-h2q32strn9dl4ie02nd0nke0gqardb3o.apps.googleusercontent.com');
           await GoogleSignIn.instance.initialize(
             serverClientId: serverClientId.isEmpty ? null : serverClientId,
           );
@@ -116,35 +93,10 @@ class _LoginScreenState extends State<LoginScreen> {
     });
   }
 
-  Future<void> _sendPasswordReset() async {
-    final email = _emailController.text.trim().toLowerCase();
-    if (!email.contains('@')) {
-      setState(() => _errorMessage = 'Enter your admin email address first.');
-      return;
-    }
-
-    setState(() {
-      _isLoading = true;
-      _errorMessage = '';
-      _successMessage = '';
-    });
-    try {
-      await FirebaseAuth.instance.sendPasswordResetEmail(email: email);
-      if (mounted) {
-        setState(() => _successMessage = 'Password reset email sent.');
-      }
-    } catch (error) {
-      if (mounted) setState(() => _errorMessage = _messageFor(error));
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
   Future<void> _runLogin(Future<void> Function() action) async {
     setState(() {
       _isLoading = true;
       _errorMessage = '';
-      _successMessage = '';
     });
     try {
       await action();
@@ -167,10 +119,6 @@ class _LoginScreenState extends State<LoginScreen> {
   String _messageFor(Object error) {
     if (error is FirebaseAuthException) {
       switch (error.code) {
-        case 'invalid-credential':
-        case 'user-not-found':
-        case 'wrong-password':
-          return 'Invalid email or password.';
         case 'too-many-requests':
           return 'Too many attempts. Please wait and try again.';
         case 'network-request-failed':
@@ -210,78 +158,14 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Sign in securely with Firebase',
+                    'Use your approved Google account',
                     style: Theme.of(
                       context,
-                    ).textTheme.bodyMedium?.copyWith(color: Colors.grey),
+                    ).textTheme.bodyMedium,
                   ),
                   const SizedBox(height: 32),
                   if (_errorMessage.isNotEmpty)
                     _messageBox(_errorMessage, Colors.red),
-                  if (_successMessage.isNotEmpty)
-                    _messageBox(_successMessage, Colors.green),
-                  TextField(
-                    controller: _emailController,
-                    keyboardType: TextInputType.emailAddress,
-                    textInputAction: TextInputAction.next,
-                    decoration: InputDecoration(
-                      labelText: 'Admin email',
-                      prefixIcon: const Icon(Icons.email_outlined),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: _passwordController,
-                    obscureText: true,
-                    onSubmitted: (_) => _isLoading ? null : _login(),
-                    decoration: InputDecoration(
-                      labelText: 'Password',
-                      prefixIcon: const Icon(Icons.lock_outline),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                  ),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton(
-                      onPressed: _isLoading ? null : _sendPasswordReset,
-                      child: const Text('Forgot password?'),
-                    ),
-                  ),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 50,
-                    child: ElevatedButton(
-                      onPressed: _isLoading ? null : _login,
-                      child: _isLoading
-                          ? const SizedBox(
-                              width: 22,
-                              height: 22,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Text(
-                              'Sign in',
-                              style: TextStyle(fontSize: 16),
-                            ),
-                    ),
-                  ),
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 18),
-                    child: Row(
-                      children: [
-                        Expanded(child: Divider()),
-                        Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 12),
-                          child: Text('OR'),
-                        ),
-                        Expanded(child: Divider()),
-                      ],
-                    ),
-                  ),
                   SizedBox(
                     width: double.infinity,
                     height: 50,
@@ -298,6 +182,8 @@ class _LoginScreenState extends State<LoginScreen> {
                       label: const Text('Continue with Google'),
                     ),
                   ),
+                  const SizedBox(height: 18),
+                  const SelectableText('For adult staff. For privacy or deletion requests, email vinyassharana06@gmail.com.'),
                 ],
               ),
             ),

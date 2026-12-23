@@ -1,3 +1,4 @@
+import '../firebase_keys.local.dart' as local;
 import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
@@ -459,7 +460,7 @@ class _EditBookingSheetState extends State<EditBookingSheet> {
     if (query.length < 3) return [];
     try {
       final res = await http.get(Uri.parse(
-          'https://api.geoapify.com/v1/geocode/autocomplete?text=$query&limit=5&apiKey=REDACTED'));
+          'https://api.geoapify.com/v1/geocode/autocomplete?text=$query&limit=5&apiKey=${local.geoapify}'));
       if (res.statusCode == 200) {
         final data = json.decode(res.body);
         final features = data['features'] as List;
@@ -474,7 +475,7 @@ class _EditBookingSheetState extends State<EditBookingSheet> {
   Future<void> _calculateDistance() async {
     if (_fromCoords == null || _toCoords == null) return;
     try {
-      final url = 'https://apis.mappls.com/advancedmaps/v1/REDACTED/route_adv/driving/${_fromCoords!['lon']},${_fromCoords!['lat']};${_toCoords!['lon']},${_toCoords!['lat']}';
+      final url = 'https://apis.mappls.com/advancedmaps/v1/${local.mappls}/route_adv/driving/${_fromCoords!['lon']},${_fromCoords!['lat']};${_toCoords!['lon']},${_toCoords!['lat']}';
       final res = await http.get(Uri.parse(url));
       if (res.statusCode == 200) {
         final data = json.decode(res.body);

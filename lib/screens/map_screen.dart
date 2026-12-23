@@ -65,10 +65,12 @@ class _MapScreenState extends State<MapScreen> {
     // 2. Setup Socket.io client connection
     try {
       final authHeaders = await ApiClient.instance.authorizationHeaders();
+      if (!mounted) return;
       _socket = io.io(
         ApiClient.baseUrl,
         io.OptionBuilder()
             .setTransports(['websocket'])
+            .enableForceNew()
             .setExtraHeaders(authHeaders)
             .disableAutoConnect()
             .build(),
@@ -93,6 +95,12 @@ class _MapScreenState extends State<MapScreen> {
         }
       });
 
+      _socket?.onDisconnect((reason) {
+        if (mounted && reason == 'io server disconnect') {
+          _socket?.dispose();
+          _initSocket();
+        }
+      });
       _socket?.connect();
     } catch (e) {
       debugPrint("Socket init error: $e");
@@ -167,6 +175,7 @@ class _MapScreenState extends State<MapScreen> {
     try {
       final data = await ApiClient.instance.getJson(
         '/api/driver/location-history/${Uri.encodeComponent(_selectedDriver!)}',
+        query: {'date': _selectedDate.toIso8601String().split('T').first},
       );
       final points = <LatLng>[];
       for (final item in data as List) {

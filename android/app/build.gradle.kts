@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -15,6 +17,10 @@ android {
     }
 
     defaultConfig {
+        val maps = Properties()
+        val mapsFile = rootProject.file("maps.local.properties")
+        if (mapsFile.isFile) mapsFile.inputStream().use { maps.load(it) }
+        manifestPlaceholders["velMapsKey"] = maps.getProperty("VEL_MAPS_KEY", "")
         applicationId = "com.veerashaiva.vel.admin"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
@@ -24,9 +30,20 @@ android {
         versionName = flutter.versionName
     }
 
+    val releasePassword = providers.environmentVariable("VEL_ADMIN_STORE_PASSWORD").orNull
+    val releaseKey = file("${System.getenv("LOCALAPPDATA")}/VEL-Signing/admin.p12")
+    signingConfigs {
+        create("velRelease") {
+            storeFile = releaseKey
+            storePassword = releasePassword
+            keyAlias = "vel-admin"
+            keyPassword = releasePassword
+            storeType = "PKCS12"
+        }
+    }
     buildTypes {
         release {
-            // Supply a protected signing configuration in the release pipeline.
+            signingConfig = signingConfigs.getByName("velRelease")
         }
     }
 }
