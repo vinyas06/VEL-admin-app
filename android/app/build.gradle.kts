@@ -1,4 +1,3 @@
-import java.util.Properties
 
 plugins {
     id("com.android.application")
@@ -17,10 +16,6 @@ android {
     }
 
     defaultConfig {
-        val maps = Properties()
-        val mapsFile = rootProject.file("maps.local.properties")
-        if (mapsFile.isFile) mapsFile.inputStream().use { maps.load(it) }
-        manifestPlaceholders["velMapsKey"] = maps.getProperty("VEL_MAPS_KEY", "")
         applicationId = "com.veerashaiva.vel.admin"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.

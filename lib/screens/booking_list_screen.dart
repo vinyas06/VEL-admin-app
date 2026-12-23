@@ -460,14 +460,14 @@ class _EditBookingSheetState extends State<EditBookingSheet> {
     if (query.length < 3) return [];
     try {
       final res = await http.get(Uri.parse(
-          'https://api.geoapify.com/v1/geocode/autocomplete?text=$query&limit=5&apiKey=${local.geoapify}'));
+          'https://api.geoapify.com/v1/geocode/autocomplete?text=${Uri.encodeQueryComponent(query)}&limit=5&apiKey=${local.geoapify}'), headers: const {'Origin': 'https://vel.veerashaivamart.in'});
       if (res.statusCode == 200) {
         final data = json.decode(res.body);
         final features = data['features'] as List;
         return features.map((f) => f['properties'] as Map<String, dynamic>).toList();
       }
     } catch (e) {
-      debugPrint("Geoapify error: $e");
+      debugPrint('Location lookup failed');
     }
     return [];
   }
@@ -475,19 +475,19 @@ class _EditBookingSheetState extends State<EditBookingSheet> {
   Future<void> _calculateDistance() async {
     if (_fromCoords == null || _toCoords == null) return;
     try {
-      final url = 'https://apis.mappls.com/advancedmaps/v1/${local.mappls}/route_adv/driving/${_fromCoords!['lon']},${_fromCoords!['lat']};${_toCoords!['lon']},${_toCoords!['lat']}';
-      final res = await http.get(Uri.parse(url));
+      final url = 'https://api.geoapify.com/v1/routing?waypoints=${_fromCoords!['lat']},${_fromCoords!['lon']}|${_toCoords!['lat']},${_toCoords!['lon']}&mode=drive&apiKey=${local.geoapify}';
+      final res = await http.get(Uri.parse(url), headers: const {'Origin': 'https://vel.veerashaivamart.in'});
       if (res.statusCode == 200) {
         final data = json.decode(res.body);
-        if (data['routes'] != null && data['routes'].isNotEmpty) {
-          final distanceMeters = data['routes'][0]['distance'];
+        if (data['features'] != null && data['features'].isNotEmpty) {
+          final distanceMeters = data['features'][0]['properties']['distance'];
           setState(() {
             _exactDistanceCtrl.text = (distanceMeters / 1000).toStringAsFixed(1);
           });
         }
       }
     } catch (e) {
-      debugPrint("Mappls error: $e");
+      debugPrint('Location lookup failed');
     }
   }
 

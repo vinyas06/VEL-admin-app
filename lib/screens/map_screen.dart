@@ -1,7 +1,9 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
+import '../firebase_keys.local.dart' as local;
 import 'package:socket_io_client/socket_io_client.dart' as io;
 import '../services/api_client.dart';
 
@@ -13,7 +15,8 @@ class MapScreen extends StatefulWidget {
 }
 
 class _MapScreenState extends State<MapScreen> {
-  GoogleMapController? _mapController;
+  final _mapController = MapController();
+  final _tiles = NetworkTileProvider(headers: {'Origin': 'https://vel.veerashaivamart.in'});
   Set<Polyline> _historyPolylines = {};
 
   String? _selectedDriver;
@@ -39,6 +42,7 @@ class _MapScreenState extends State<MapScreen> {
   void dispose() {
     _socket?.disconnect();
     _socket?.dispose();
+    _mapController.dispose();
     super.dispose();
   }
 
@@ -190,10 +194,9 @@ class _MapScreenState extends State<MapScreen> {
             ? {}
             : {
                 Polyline(
-                  polylineId: const PolylineId('history_route'),
                   points: points,
                   color: Colors.blueAccent.withValues(alpha: 0.55),
-                  width: 5,
+                  strokeWidth: 5,
                 ),
               };
       });
@@ -223,37 +226,31 @@ class _MapScreenState extends State<MapScreen> {
   }
 
   void _zoomToBounds(List<LatLng> points) {
-    if (points.isEmpty || _mapController == null) return;
-
-    var minLat = points.first.latitude;
-    var maxLat = points.first.latitude;
-    var minLng = points.first.longitude;
-    var maxLng = points.first.longitude;
-
-    for (final point in points) {
-      if (point.latitude < minLat) minLat = point.latitude;
-      if (point.latitude > maxLat) maxLat = point.latitude;
-      if (point.longitude < minLng) minLng = point.longitude;
-      if (point.longitude > maxLng) maxLng = point.longitude;
-    }
-
-    if (minLat == maxLat && minLng == maxLng) {
-      _mapController?.animateCamera(
-        CameraUpdate.newLatLngZoom(points.first, 14),
-      );
-      return;
-    }
-
-    _mapController?.animateCamera(
-      CameraUpdate.newLatLngBounds(
-        LatLngBounds(
-          southwest: LatLng(minLat, minLng),
-          northeast: LatLng(maxLat, maxLng),
-        ),
-        70,
-      ),
-    );
+    if (points.isEmpty) return;
+    _mapController.fitCamera(CameraFit.bounds(
+      bounds: LatLngBounds.fromPoints(points),
+      padding: const EdgeInsets.fromLTRB(28, 190, 28, 48),
+      maxZoom: 14,
+    ));
   }
+
+  Marker _pin(String name, LatLng point, Color color) => Marker(
+    point: point,
+    width: 128,
+    height: 60,
+    child: Column(children: [
+      Material(
+        elevation: 2,
+        borderRadius: BorderRadius.circular(6),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
+      ),
+      Icon(Icons.location_on, color: color, size: 32),
+    ]),
+    alignment: Alignment.topCenter,
+  );
 
   void _clearRoute() {
     setState(() {
@@ -284,33 +281,13 @@ class _MapScreenState extends State<MapScreen> {
               LatLng? selectedDriverPoint;
 
               if (_adminLocation != null) {
-                markers.add(
-                  Marker(
-                    markerId: const MarkerId('ADMIN'),
-                    position: LatLng(
-                      _adminLocation!.latitude,
-                      _adminLocation!.longitude,
-                    ),
-                    infoWindow: const InfoWindow(title: 'You (Admin)'),
-                    icon: BitmapDescriptor.defaultMarkerWithHue(
-                      BitmapDescriptor.hueBlue,
-                    ),
-                  ),
-                );
+                markers.add(_pin('You (Admin)', LatLng(
+                  _adminLocation!.latitude, _adminLocation!.longitude,
+                ), Colors.blue));
               }
 
               _driverLocations.forEach((driverName, point) {
-                markers.add(
-                  Marker(
-                    markerId: MarkerId(driverName),
-                    position: point,
-                    infoWindow: InfoWindow(title: driverName),
-                    icon: BitmapDescriptor.defaultMarkerWithHue(
-                      BitmapDescriptor.hueGreen,
-                    ),
-                  ),
-                );
-
+                markers.add(_pin(driverName, point, Colors.green.shade800));
                 if (driverName == _selectedDriver) {
                   selectedDriverPoint = point;
                 }
@@ -332,26 +309,38 @@ class _MapScreenState extends State<MapScreen> {
 
                 polylines.add(
                   Polyline(
-                    polylineId: const PolylineId('admin_driver_distance'),
                     points: [adminPoint, selectedDriverPoint!],
                     color: Colors.redAccent.withValues(alpha: 0.45),
-                    width: 4,
-                    patterns: [PatternItem.dash(24), PatternItem.gap(14)],
+                    strokeWidth: 4,
                   ),
                 );
               }
 
-              return GoogleMap(
-                initialCameraPosition: const CameraPosition(
-                  target: LatLng(20.5937, 78.9629),
-                  zoom: 5,
+              return FlutterMap(
+                mapController: _mapController,
+                options: const MapOptions(
+                  initialCenter: LatLng(20.5937, 78.9629),
+                  initialZoom: 5,
+                  maxZoom: 19,
                 ),
-                onMapCreated: (controller) => _mapController = controller,
-                markers: markers,
-                polylines: polylines,
-                myLocationEnabled: true,
-                myLocationButtonEnabled: false,
-                zoomControlsEnabled: false,
+                children: [
+                  TileLayer(
+                    tileProvider: _tiles,
+                    urlTemplate: 'https://maps.geoapify.com/v1/tile/osm-bright/{z}/{x}/{y}.png?apiKey=${local.geoapify}',
+                    userAgentPackageName: 'com.veerashaiva.vel.admin',
+                    maxNativeZoom: 19,
+                  ),
+                  PolylineLayer(polylines: polylines.toList()),
+                  MarkerLayer(markers: markers.toList()),
+                  const Align(
+                    alignment: Alignment.bottomRight,
+                    child: SafeArea(child: ColoredBox(
+                      color: Colors.white,
+                      child: Text(' Powered by Geoapify | © OpenStreetMap contributors ',
+                        style: TextStyle(fontSize: 11, color: Colors.black)),
+                    )),
+                  ),
+                ],
               );
             },
           ),

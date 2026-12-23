@@ -60,3 +60,4 @@ google-services.json
 GoogleService-Info.plist
 lib/firebase_keys.local.dart
 android/maps.local.properties
+/android/build/
